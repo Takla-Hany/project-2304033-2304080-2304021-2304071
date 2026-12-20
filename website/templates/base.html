@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ElectroStore - E-Commerce System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        {% if session.get('user_id') %}
+        <div class="navbar">
+            <div>
+                <a href="/shop" class="nav-brand">ElectroStore</a>
+                <span class="badge {% if session.get('user_role') == 'admin' %}badge-amber{% endif %}" style="margin-left: 8px;">
+                    {{ session.get('user_role')|upper }}
+                </span>
+            </div>
+            <div class="nav-links">
+                <a href="/logout" style="color: #991b1b;">Log out</a>
+            </div>
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </div>
+</body>
+
+</html>

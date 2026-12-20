@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="auth-card">
+    <h2>ElectroStore - Log in</h2>
+
+    {% if error %}
+    <div class="error-box">{{ error }}</div>
+    {% endif %}
+
+    <div id="js-error" class="error-box d-none"></div>
+
+    <form method="POST" action="/login" id="loginForm">
+        <div class="form-group">
+            <label>Email</label>
+            <input type="email" name="email" id="email" placeholder="you@electrostore.com">
+        </div>
+
+        <div class="form-group">
+            <label>Password</label>
+            <input type="password" name="password" id="password" placeholder="Enter password">
+        </div>
+
+        <button type="submit" class="btn-full">Log in</button>
+    </form>
+
+    <div style="text-align: center; margin-top: 18px;">
+        New customer? <a href="/register">Sign up</a>
+    </div>
+</div>
+
+<script>
+    document.getElementById('loginForm').addEventListener('submit', function (e) {
+        let email = document.getElementById('email').value.trim();
+        let password = document.getElementById('password').value;
+        let errorBox = document.getElementById('js-error');
+        let errorMessage = "";
+
+        if (!email) errorMessage = "Email is required";
+        else if (!password) errorMessage = "Password is required";
+
+        if (errorMessage) {
+            e.preventDefault();
+            errorBox.textContent = errorMessage;
+            errorBox.classList.remove('d-none');
+        }
+    });
+</script>
+{% endblock %}

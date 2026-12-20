@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>Welcome to ElectroStore</h2>
+<div class="info-box">
+    <p>Logged in as <strong>{{ session.get('user_name') }}</strong> ({{ session.get('user_role')|upper }}).</p>
+    <p>shop</p>
+</div>
+{% endblock %}
