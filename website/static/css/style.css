@@ -56,6 +56,12 @@ h2 {
     align-items: center;
 }
 
+h3 {
+    color: #1e293b;
+    margin-top: 25px;
+    margin-bottom: 12px;
+}
+
 a {
     color: #334155;
     text-decoration: none;
@@ -122,8 +128,47 @@ button:hover,
     text-decoration: none;
 }
 
+button:disabled {
+    background-color: #94a3b8;
+    cursor: not-allowed;
+}
+
 .btn-full {
     width: 100%;
+}
+
+.btn-edit {
+    background-color: #0284c7;
+    padding: 6px 10px;
+    color: white;
+    border-radius: 4px;
+    font-size: 0.85em;
+}
+
+.btn-edit:hover {
+    background-color: #0369a1;
+    color: white;
+    text-decoration: none;
+}
+
+.btn-confirm {
+    background-color: #15803d;
+    padding: 6px 10px;
+    font-size: 0.85em;
+}
+
+.btn-confirm:hover {
+    background-color: #166534;
+}
+
+.btn-delete {
+    background-color: #991b1b;
+    padding: 6px 10px;
+    font-size: 0.85em;
+}
+
+.btn-delete:hover {
+    background-color: #7f1d1d;
 }
 
 .badge {
@@ -137,8 +182,16 @@ button:hover,
     display: inline-block;
 }
 
+.badge-green {
+    background-color: #15803d;
+}
+
 .badge-amber {
     background-color: #b45309;
+}
+
+.badge-red {
+    background-color: #991b1b;
 }
 
 .error-box {
@@ -169,6 +222,48 @@ button:hover,
 
 .d-none {
     display: none !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 25px;
+    font-size: 0.92em;
+}
+
+th,
+td {
+    padding: 9px 10px;
+    border: 1px solid #cbd5e1;
+    text-align: left;
+    vertical-align: middle;
+}
+
+th {
+    background-color: #f1f5f9;
+    font-weight: 600;
+}
+
+.inline-form {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.inline-form input,
+.inline-form select {
+    width: auto;
+    flex-grow: 1;
+}
+
+.thumb {
+    width: 46px;
+    height: 46px;
+    object-fit: cover;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
 }
 
 .auth-card {

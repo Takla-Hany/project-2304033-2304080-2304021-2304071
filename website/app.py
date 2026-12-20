@@ -163,11 +163,62 @@ def account():
 
     return render_template('account.html', user=user, error=error, success=success)
 
+# C2) Search and browse products
 @app.route('/shop', methods=['GET'])
 def shop():
     if 'user_id' not in session:
         return redirect(url_for('login'))
-    return render_template('shop.html')
+
+    keyword = request.args.get('keyword', '').strip()
+    min_price = request.args.get('min_price', '').strip()
+    max_price = request.args.get('max_price', '').strip()
+    category_id = request.args.get('category_id', '').strip()
+    available_only = request.args.get('available_only', '').strip()
+    msg = request.args.get('msg', '').strip()
+    err = request.args.get('err', '').strip()
+
+    min_val = float(min_price) if min_price != '' else 0.0
+    max_val = float(max_price) if max_price != '' else 999999.99
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT * FROM CATEGORY ORDER BY name ASC")
+            categories = cursor.fetchall()
+
+            sql = """
+                SELECT *
+                FROM product_details
+                WHERE (name LIKE %s OR COALESCE(description, '') LIKE %s)
+                AND price BETWEEN %s AND %s
+            """
+            params = [f"%{keyword}%", f"%{keyword}%", min_val, max_val]
+
+            if category_id:
+                sql += " AND category_id = %s"
+                params.append(int(category_id))
+
+            if available_only == '1':
+                sql += " AND stock_quantity > 0"
+
+            sql += " ORDER BY product_id ASC"
+            cursor.execute(sql, tuple(params))
+            products = cursor.fetchall()
+    finally:
+        connection.close()
+
+    return render_template(
+        'shop.html',
+        products=products,
+        categories=categories,
+        keyword=keyword,
+        min_price=min_price,
+        max_price=max_price,
+        selected_category=category_id,
+        available_only=available_only,
+        msg=msg,
+        err=err
+    )
 
 
 if __name__ == '__main__':
