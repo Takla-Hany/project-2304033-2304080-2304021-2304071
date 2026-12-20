@@ -101,6 +101,67 @@ def logout():
     session.clear()
     return redirect(url_for('login'))
 
+# C1) Update user information
+@app.route('/account', methods=['GET', 'POST'])
+def account():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+
+    error = None
+    success = None
+    connection = get_db_connection()
+    try:
+        if request.method == 'POST':
+            name = request.form.get('name', '').strip()
+            email = request.form.get('email', '').strip()
+            phone = request.form.get('phone', '').strip()
+            address = request.form.get('address', '').strip()
+            new_password = request.form.get('new_password', '')
+            confirm_password = request.form.get('confirm_password', '')
+
+            if not name or not email:
+                error = "Name and email are required"
+            elif new_password and new_password != confirm_password:
+                error = "New passwords do not match"
+            else:
+                try:
+                    with connection.cursor() as cursor:
+                        if new_password:
+                            hashed = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+                            cursor.execute(
+                                """
+                                UPDATE USERS
+                                SET name = %s, email = %s, phone = %s, address = %s, password_hash = %s
+                                WHERE user_id = %s
+                                """,
+                                (name, email, phone or None, address or None, hashed, session['user_id'])
+                            )
+                        else:
+                            cursor.execute(
+                                """
+                                UPDATE USERS
+                                SET name = %s, email = %s, phone = %s, address = %s
+                                WHERE user_id = %s
+                                """,
+                                (name, email, phone or None, address or None, session['user_id'])
+                            )
+                    connection.commit()
+                    session['user_name'] = name
+                    success = "Account information updated"
+                except pymysql.IntegrityError:
+                    connection.rollback()
+                    error = "Email is already used by another account"
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT user_id, name, email, phone, address, role, created_at FROM USERS WHERE user_id = %s",
+                (session['user_id'],)
+            )
+            user = cursor.fetchone()
+    finally:
+        connection.close()
+
+    return render_template('account.html', user=user, error=error, success=success)
 
 @app.route('/shop', methods=['GET'])
 def shop():
