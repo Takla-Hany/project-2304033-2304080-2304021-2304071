@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 from flask import Flask, render_template, request, redirect, url_for, session
 import bcrypt
 import pymysql
@@ -6,6 +7,26 @@ from db import get_db_connection
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "fallback_dev_key")
+
+@app.context_processor
+def inject_cart_count():
+    cart_count = 0
+    if session.get('user_id') and session.get('user_role') == 'customer':
+        try:
+            connection = get_db_connection()
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT COALESCE(SUM(quantity), 0) AS total_qty FROM CART_ITEM WHERE user_id = %s",
+                        (session['user_id'],)
+                    )
+                    row = cursor.fetchone()
+                    cart_count = int(row['total_qty']) if row else 0
+            finally:
+                connection.close()
+        except Exception:
+            cart_count = 0
+    return {'cart_count': cart_count}
 
 
 @app.route('/')
@@ -220,6 +241,71 @@ def shop():
         err=err
     )
 
+# C3) View and manage shopping cart
+@app.route('/cart')
+def cart():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('user_role') != 'customer':
+        return redirect(url_for('shop'))
+
+    msg = request.args.get('msg', '').strip()
+    err = request.args.get('err', '').strip()
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT ci.product_id,
+                       ci.quantity,
+                       p.name,
+                       p.price,
+                       p.stock_quantity,
+                       p.image_filename,
+                       ROUND(ci.quantity * p.price, 2) AS line_total
+                FROM CART_ITEM ci
+                JOIN PRODUCT p ON ci.product_id = p.product_id
+                WHERE ci.user_id = %s
+                ORDER BY ci.added_at ASC
+                """,
+                (session['user_id'],)
+            )
+            items = cursor.fetchall()
+    finally:
+        connection.close()
+
+    cart_total = sum((item['line_total'] for item in items), Decimal('0.00'))
+    return render_template('cart.html', items=items, cart_total=cart_total, msg=msg, err=err)
+
+
+# C3) Add product to cart
+@app.route('/cart/add', methods=['POST'])
+def add_to_cart():
+    if 'user_id' not in session or session.get('user_role') != 'customer':
+        return redirect(url_for('login'))
+
+    product_id = int(request.form.get('product_id', 0))
+    quantity = int(request.form.get('quantity', 1))
+
+    if quantity <= 0:
+        return redirect(url_for('shop', err="Quantity must be at least 1"))
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO CART_ITEM (user_id, product_id, quantity)
+                VALUES (%s, %s, %s)
+                ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)
+                """,
+                (session['user_id'], product_id, quantity)
+            )
+        connection.commit()
+        return redirect(url_for('shop', msg="Product added to cart"))
+    finally:
+        connection.close()
 
 if __name__ == '__main__':
     app.run(debug=True)

@@ -69,7 +69,19 @@
             {% endif %}
         </td>
         <td>
-            <span style="color: #64748b; font-size: 0.85em;">View only</span>
+            {% if session.get('user_role') == 'customer' %}
+                {% if p.stock_quantity > 0 %}
+                <form method="POST" action="/cart/add" style="display: flex; gap: 6px; margin: 0;">
+                    <input type="hidden" name="product_id" value="{{ p.product_id }}">
+                    <input type="number" name="quantity" value="1" min="1" max="{{ p.stock_quantity }}" style="width: 62px; padding: 6px;">
+                    <button type="submit" style="padding: 6px 10px;">Add</button>
+                </form>
+                {% else %}
+                <button type="button" disabled style="padding: 6px 10px;">Unavailable</button>
+                {% endif %}
+            {% else %}
+                <span style="color: #64748b; font-size: 0.85em;">Admin view</span>
+            {% endif %}
         </td>
     </tr>
     {% else %}

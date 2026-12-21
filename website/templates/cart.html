@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>Shopping Cart</h2>
+
+{% if msg %}
+<div class="success-box">{{ msg }}</div>
+{% endif %}
+{% if err %}
+<div class="error-box">{{ err }}</div>
+{% endif %}
+
+{% if items %}
+<table>
+    <tr>
+        <th>Image</th>
+        <th>Product</th>
+        <th>Unit Price</th>
+        <th>Available</th>
+        <th>Quantity</th>
+        <th>Subtotal</th>
+    </tr>
+    {% for item in items %}
+    <tr>
+        <td>
+            {% if item.image_filename %}
+            <img src="{{ url_for('static', filename='uploads/' ~ item.image_filename) }}" alt="{{ item.name }}" class="thumb">
+            {% endif %}
+        </td>
+        <td><strong>{{ item.name }}</strong></td>
+        <td>${{ "%.2f"|format(item.price) }}</td>
+        <td>{{ item.stock_quantity }}</td>
+        <td>{{ item.quantity }}</td>
+        <td><strong>${{ "%.2f"|format(item.line_total) }}</strong></td>
+    </tr>
+    {% endfor %}
+</table>
+
+<div class="info-box" style="display: flex; justify-content: space-between; align-items: center;">
+    <div style="font-size: 1.15em;">
+        <strong>Cart Total:</strong> ${{ "%.2f"|format(cart_total) }}
+    </div>
+    <div style="display: flex; gap: 10px;">
+        <a href="/shop" class="btn" style="background-color: #64748b;">Continue Shopping</a>
+    </div>
+</div>
+{% else %}
+<div class="info-box" style="text-align: center;">
+    <p>Your shopping cart is empty.</p>
+    <a href="/shop" class="btn">Browse Products</a>
+</div>
+{% endif %}
+{% endblock %}
