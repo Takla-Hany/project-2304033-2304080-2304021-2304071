@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>Admin &middot; Stock &amp; Supplier Orders (A2 &amp; A3)</h2>
+
+{% if msg %}
+<div class="success-box">{{ msg }}</div>
+{% endif %}
+{% if err %}
+<div class="error-box">{{ err }}</div>
+{% endif %}
+
+<h3>Product Stock Levels &amp; Supplier Reorder (A2)</h3>
+<table>
+    <tr>
+        <th>ID</th>
+        <th>Product</th>
+        <th>Supplier</th>
+        <th>Stock</th>
+        <th>Threshold</th>
+        <th>Status</th>
+        <th>Reorder from Supplier</th>
+    </tr>
+    {% for p in products %}
+    <tr>
+        <td>{{ p.product_id }}</td>
+        <td><strong>{{ p.name }}</strong></td>
+        <td>{{ p.supplier_name }} ({{ p.supplier_country }})</td>
+        <td><strong>{{ p.stock_quantity }}</strong></td>
+        <td>{{ p.low_stock_threshold }}</td>
+        <td>
+            {% if p.stock_quantity == 0 %}
+            <span class="badge badge-red">Out of Stock</span>
+            {% elif p.stock_quantity <= p.low_stock_threshold %}
+            <span class="badge badge-amber">Low Stock</span>
+            {% else %}
+            <span class="badge badge-green">In Stock</span>
+            {% endif %}
+        </td>
+        <td>
+            <form method="POST" action="/admin/reorder" style="display: flex; gap: 6px; margin: 0;">
+                <input type="hidden" name="product_id" value="{{ p.product_id }}">
+                <input type="number" name="quantity" min="1" value="10" required style="width: 72px; padding: 6px;">
+                <button type="submit" style="padding: 6px 10px;">Reorder</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+
+<h3>Supplier Orders &amp; Arrival Confirmation (A3)</h3>
+<table>
+    <tr>
+        <th>Order #</th>
+        <th>Product</th>
+        <th>Supplier</th>
+        <th>Qty</th>
+        <th>Ordered On</th>
+        <th>Received On</th>
+        <th>Status</th>
+        <th>Action</th>
+    </tr>
+    {% for so in supplier_orders %}
+    <tr>
+        <td>#{{ so.supplier_order_id }}</td>
+        <td><strong>{{ so.product_name }}</strong></td>
+        <td>{{ so.supplier_name }}</td>
+        <td>+{{ so.quantity }}</td>
+        <td>{{ so.order_date }}</td>
+        <td>{{ so.received_date or '-' }}</td>
+        <td>
+            {% if so.status == 'pending' %}
+            <span class="badge badge-amber">Pending</span>
+            {% elif so.status == 'received' %}
+            <span class="badge badge-green">Received</span>
+            {% else %}
+            <span class="badge badge-red">{{ so.status|title }}</span>
+            {% endif %}
+        </td>
+        <td>
+            {% if so.status == 'pending' %}
+            <span style="color: #b45309; font-size: 0.85em;">Awaiting Arrival</span>
+            {% else %}
+            <span style="color: #64748b; font-size: 0.85em;">Stock Updated</span>
+            {% endif %}
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}

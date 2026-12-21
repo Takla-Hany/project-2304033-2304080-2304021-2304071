@@ -26,7 +26,6 @@ def save_uploaded_image(image):
     return None
 
 
-
 @app.context_processor
 def inject_cart_count():
     cart_count = 0
@@ -599,7 +598,6 @@ def orders():
     return render_template('orders.html', orders=past_orders, items_by_order=items_by_order, msg=msg)
 
 
-
 # A1) List, add new products, and add categories/suppliers
 @app.route('/admin/products')
 def admin_products():
@@ -682,7 +680,7 @@ def edit_product(id):
             supplier_id = request.form.get('supplier_id')
             filename = save_uploaded_image(request.files.get('image'))
 
-
+            
             with connection.cursor() as cursor:
                 if filename:
                     cursor.execute(
@@ -706,8 +704,8 @@ def edit_product(id):
                         (name, description or None, price, stock_quantity,
                             low_stock_threshold, category_id, supplier_id, id)
                     )
-            connection.commit()
-            return redirect(url_for('admin_products', msg="Product updated"))
+                connection.commit()
+                return redirect(url_for('admin_products', msg="Product updated"))
 
         with connection.cursor() as cursor:
             cursor.execute("SELECT * FROM PRODUCT WHERE product_id = %s", (id,))
@@ -763,6 +761,81 @@ def add_supplier():
             )
         connection.commit()
         return redirect(url_for('admin_products', msg="Supplier added"))
+    finally:
+        connection.close()
+
+
+# A2 & A3) Stock tracking, supplier reorders, and arrival confirmation
+@app.route('/admin/stock')
+def admin_stock():
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    msg = request.args.get('msg', '').strip()
+    err = request.args.get('err', '').strip()
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT *
+                FROM product_details
+                ORDER BY (stock_quantity <= low_stock_threshold) DESC,
+                         stock_quantity ASC,
+                         product_id ASC
+                """
+            )
+            products = cursor.fetchall()
+
+            cursor.execute(
+                """
+                SELECT so.supplier_order_id,
+                       so.product_id,
+                       p.name AS product_name,
+                       s.name AS supplier_name,
+                       s.country AS supplier_country,
+                       so.quantity,
+                       so.status,
+                       so.order_date,
+                       so.received_date
+                FROM SUPPLIER_ORDER so
+                JOIN PRODUCT p ON so.product_id = p.product_id
+                JOIN SUPPLIER s ON p.supplier_id = s.supplier_id
+                ORDER BY (so.status = 'pending') DESC, so.supplier_order_id DESC
+                """
+            )
+            supplier_orders = cursor.fetchall()
+    finally:
+        connection.close()
+
+    return render_template(
+        'admin_stock.html',
+        products=products,
+        supplier_orders=supplier_orders,
+        msg=msg,
+        err=err
+    )
+
+
+# A2) Reorder low-stock product from its supplier
+@app.route('/admin/reorder', methods=['POST'])
+def reorder_product():
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    product_id = request.form.get('product_id')
+    quantity = request.form.get('quantity', '10')
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO SUPPLIER_ORDER (product_id, quantity, status) VALUES (%s, %s, 'pending')",
+                (product_id, quantity)
+            )
+        connection.commit()
+        return redirect(url_for('admin_stock', msg="Supplier reorder created"))
     finally:
         connection.close()
 
