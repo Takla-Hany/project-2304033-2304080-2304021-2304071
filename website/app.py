@@ -704,8 +704,8 @@ def edit_product(id):
                         (name, description or None, price, stock_quantity,
                             low_stock_threshold, category_id, supplier_id, id)
                     )
-            connection.commit()
-            return redirect(url_for('admin_products', msg="Product updated"))
+                connection.commit()
+                return redirect(url_for('admin_products', msg="Product updated"))
 
         with connection.cursor() as cursor:
             cursor.execute("SELECT * FROM PRODUCT WHERE product_id = %s", (id,))
@@ -967,6 +967,131 @@ def update_promo(id):
         return redirect(url_for('admin_promos', msg="Promo code updated"))
     finally:
         connection.close()
+
+
+# A5) Reports: Sales, top customers, best sellers, pending supplier orders, promo usage
+@app.route('/admin/reports')
+def admin_reports():
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            # 1. Sales Summary & Category Sales
+            cursor.execute(
+                """
+                SELECT COUNT(order_id) AS total_orders,
+                       COALESCE(SUM(subtotal_amount), 0) AS gross_sales,
+                       COALESCE(SUM(discount_amount), 0) AS total_discounts,
+                       COALESCE(SUM(total_amount), 0) AS net_revenue,
+                       ROUND(COALESCE(AVG(total_amount), 0), 2) AS avg_order_value
+                FROM order_summary
+                """
+            )
+            sales_summary = cursor.fetchone()
+
+            cursor.execute(
+                """
+                SELECT c.name AS category_name,
+                       COALESCE(SUM(oi.quantity), 0) AS units_sold,
+                       ROUND(COALESCE(SUM(oi.quantity * oi.unit_price), 0), 2) AS gross_revenue
+                FROM CATEGORY c
+                LEFT JOIN PRODUCT p ON c.category_id = p.category_id
+                LEFT JOIN ORDER_ITEM oi ON p.product_id = oi.product_id
+                GROUP BY c.category_id, c.name
+                ORDER BY gross_revenue DESC
+                """
+            )
+            category_sales = cursor.fetchall()
+
+            # 2. Top Customers
+            cursor.execute(
+                """
+                SELECT u.user_id,
+                       u.name,
+                       u.email,
+                       COUNT(o.order_id) AS order_count,
+                       ROUND(COALESCE(SUM(o.total_amount), 0), 2) AS total_spent
+                FROM USERS u
+                LEFT JOIN ORDERS o ON u.user_id = o.user_id
+                WHERE u.role = 'customer'
+                GROUP BY u.user_id, u.name, u.email
+                ORDER BY total_spent DESC, order_count DESC
+                """
+            )
+            top_customers = cursor.fetchall()
+
+            # 3. Best Sellers
+            cursor.execute(
+                """
+                SELECT p.product_id,
+                       p.name,
+                       c.name AS category_name,
+                       COALESCE(SUM(oi.quantity), 0) AS units_sold,
+                       ROUND(COALESCE(SUM(oi.quantity * oi.unit_price), 0), 2) AS product_revenue
+                FROM PRODUCT p
+                JOIN CATEGORY c ON p.category_id = c.category_id
+                LEFT JOIN ORDER_ITEM oi ON p.product_id = oi.product_id
+                GROUP BY p.product_id, p.name, c.name
+                ORDER BY units_sold DESC, product_revenue DESC
+                """
+            )
+            best_sellers = cursor.fetchall()
+
+            # 4. Pending Supplier Orders
+            cursor.execute(
+                """
+                SELECT so.supplier_order_id,
+                       p.name AS product_name,
+                       p.stock_quantity AS current_stock,
+                       so.quantity AS ordered_qty,
+                       s.name AS supplier_name,
+                       s.email AS supplier_email,
+                       so.order_date
+                FROM SUPPLIER_ORDER so
+                JOIN PRODUCT p ON so.product_id = p.product_id
+                JOIN SUPPLIER s ON p.supplier_id = s.supplier_id
+                WHERE so.status = 'pending'
+                ORDER BY so.order_date ASC, so.supplier_order_id ASC
+                """
+            )
+            pending_supplier_orders = cursor.fetchall()
+
+            # 5. Promo Code Usage
+            cursor.execute(
+                """
+                SELECT pc.code,
+                       pc.discount_percent,
+                       pc.max_uses,
+                       COUNT(os.order_id) AS times_used,
+                       ROUND(COALESCE(SUM(os.discount_amount), 0), 2) AS total_discount_given,
+                       pc.expiry_date,
+                       CASE
+                           WHEN pc.is_active = 0 THEN 'Inactive'
+                           WHEN pc.expiry_date < CURDATE() THEN 'Expired'
+                           WHEN COUNT(os.order_id) >= pc.max_uses THEN 'Limit Reached'
+                           ELSE 'Active'
+                       END AS status_label
+                FROM PROMO_CODE pc
+                LEFT JOIN order_summary os ON pc.promo_id = os.promo_id
+                GROUP BY pc.promo_id, pc.code, pc.discount_percent, pc.max_uses, pc.expiry_date, pc.is_active
+                ORDER BY times_used DESC, pc.promo_id ASC
+                """
+            )
+            promo_usage = cursor.fetchall()
+    finally:
+        connection.close()
+
+    return render_template(
+        'admin_reports.html',
+        sales_summary=sales_summary,
+        category_sales=category_sales,
+        top_customers=top_customers,
+        best_sellers=best_sellers,
+        pending_supplier_orders=pending_supplier_orders,
+        promo_usage=promo_usage
+    )
 
 
 if __name__ == '__main__':

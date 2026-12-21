@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>Admin &middot; Analytical Reports (A5)</h2>
+
+<h3>(1) Sales Overview</h3>
+<table>
+    <tr>
+        <th>Total Orders</th>
+        <th>Gross Subtotal</th>
+        <th>Promo Discounts</th>
+        <th>Net Revenue</th>
+        <th>Avg Order Value</th>
+    </tr>
+    <tr>
+        <td><strong>{{ sales_summary.total_orders }}</strong></td>
+        <td>${{ "%.2f"|format(sales_summary.gross_sales) }}</td>
+        <td>-${{ "%.2f"|format(sales_summary.total_discounts) }}</td>
+        <td><strong>${{ "%.2f"|format(sales_summary.net_revenue) }}</strong></td>
+        <td>${{ "%.2f"|format(sales_summary.avg_order_value) }}</td>
+    </tr>
+</table>
+
+<table>
+    <tr>
+        <th>Category</th>
+        <th>Units Sold</th>
+        <th>Gross Product Sales</th>
+    </tr>
+    {% for row in category_sales %}
+    <tr>
+        <td>{{ row.category_name }}</td>
+        <td>{{ row.units_sold }}</td>
+        <td>${{ "%.2f"|format(row.gross_revenue) }}</td>
+    </tr>
+    {% endfor %}
+</table>
+
+<h3>(2) Top Customers</h3>
+<table>
+    <tr>
+        <th>Customer ID</th>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Orders Placed</th>
+        <th>Total Net Spent</th>
+    </tr>
+    {% for c in top_customers %}
+    <tr>
+        <td>{{ c.user_id }}</td>
+        <td><strong>{{ c.name }}</strong></td>
+        <td>{{ c.email }}</td>
+        <td>{{ c.order_count }}</td>
+        <td><strong>${{ "%.2f"|format(c.total_spent) }}</strong></td>
+    </tr>
+    {% endfor %}
+</table>
+
+<h3>(3) Best Sellers</h3>
+<table>
+    <tr>
+        <th>Product ID</th>
+        <th>Product Name</th>
+        <th>Category</th>
+        <th>Units Sold</th>
+        <th>Gross Revenue</th>
+    </tr>
+    {% for p in best_sellers %}
+    <tr>
+        <td>{{ p.product_id }}</td>
+        <td><strong>{{ p.name }}</strong></td>
+        <td>{{ p.category_name }}</td>
+        <td><strong>{{ p.units_sold }}</strong></td>
+        <td>${{ "%.2f"|format(p.product_revenue) }}</td>
+    </tr>
+    {% endfor %}
+</table>
+
+<h3>(4) Pending Supplier Orders</h3>
+<table>
+    <tr>
+        <th>Supplier Order #</th>
+        <th>Product</th>
+        <th>Current Stock</th>
+        <th>Ordered Qty</th>
+        <th>Supplier</th>
+        <th>Order Date</th>
+    </tr>
+    {% for so in pending_supplier_orders %}
+    <tr>
+        <td>#{{ so.supplier_order_id }}</td>
+        <td><strong>{{ so.product_name }}</strong></td>
+        <td>{{ so.current_stock }}</td>
+        <td>+{{ so.ordered_qty }}</td>
+        <td>{{ so.supplier_name }} ({{ so.supplier_email }})</td>
+        <td>{{ so.order_date }}</td>
+    </tr>
+    {% else %}
+    <tr>
+        <td colspan="6" style="text-align: center; color: #64748b;">No pending supplier orders.</td>
+    </tr>
+    {% endfor %}
+</table>
+
+<h3>(5) Promo Code Usage</h3>
+<table>
+    <tr>
+        <th>Promo Code</th>
+        <th>Discount</th>
+        <th>Times Used</th>
+        <th>Total Discount Given</th>
+        <th>Expiry Date</th>
+        <th>Status</th>
+    </tr>
+    {% for pc in promo_usage %}
+    <tr>
+        <td><strong>{{ pc.code }}</strong></td>
+        <td>{{ pc.discount_percent }}%</td>
+        <td>{{ pc.times_used }} / {{ pc.max_uses }}</td>
+        <td>${{ "%.2f"|format(pc.total_discount_given) }}</td>
+        <td>{{ pc.expiry_date }}</td>
+        <td>{{ pc.status_label }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}
