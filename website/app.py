@@ -10,7 +10,6 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "fallback_dev_key")
 
 
-
 @app.context_processor
 def inject_cart_count():
     cart_count = 0
@@ -397,7 +396,7 @@ def checkout():
         else:
             connection = get_db_connection()
             try:
-                # Start transaction (D3)
+                # checkout transaction (D3)
                 connection.begin()
                 with connection.cursor() as cursor:
                     cursor.execute(
@@ -460,7 +459,7 @@ def checkout():
                     cursor.execute("DELETE FROM CART_ITEM WHERE user_id = %s", (session['user_id'],))
 
                 connection.commit()
-                return redirect(url_for('shop', msg=f"Order #{order_id} placed successfully"))
+                return redirect(url_for('orders', msg=f"Order #{order_id} placed successfully"))
             except ValueError as val_err:
                 connection.rollback()
                 error = str(val_err)
@@ -533,6 +532,54 @@ def checkout():
         promo_preview=promo_preview,
         error=error
     )
+
+# C5) View past orders
+@app.route('/orders')
+def orders():
+    if 'user_id' not in session or session.get('user_role') != 'customer':
+        return redirect(url_for('login'))
+
+    msg = request.args.get('msg', '').strip()
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT *
+                FROM order_summary
+                WHERE user_id = %s
+                ORDER BY order_date DESC, order_id DESC
+                """,
+                (session['user_id'],)
+            )
+            past_orders = cursor.fetchall()
+
+            cursor.execute(
+                """
+                SELECT oi.order_id,
+                       oi.product_id,
+                       p.name AS product_name,
+                       oi.quantity,
+                       oi.unit_price,
+                       ROUND(oi.quantity * oi.unit_price, 2) AS line_total
+                FROM ORDER_ITEM oi
+                JOIN ORDERS o ON oi.order_id = o.order_id
+                JOIN PRODUCT p ON oi.product_id = p.product_id
+                WHERE o.user_id = %s
+                ORDER BY oi.order_id DESC, oi.product_id ASC
+                """,
+                (session['user_id'],)
+            )
+            all_items = cursor.fetchall()
+    finally:
+        connection.close()
+
+    items_by_order = {}
+    for row in all_items:
+        items_by_order.setdefault(row['order_id'], []).append(row)
+
+    return render_template('orders.html', orders=past_orders, items_by_order=items_by_order, msg=msg)
+
 
 if __name__ == '__main__':
     app.run(debug=True)

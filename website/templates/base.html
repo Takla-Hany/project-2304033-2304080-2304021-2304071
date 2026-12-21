@@ -22,6 +22,7 @@
                 <a href="/shop">Shop &amp; Search</a>
                 {% if session.get('user_role') == 'customer' %}
                 <a href="/cart">Cart ({{ cart_count }})</a>
+                <a href="/orders">My Orders</a>
                 {% endif %}
                 <a href="/account">Account ({{ session.get('user_name') }})</a>
                 <a href="/logout" style="color: #991b1b;">Log out</a>

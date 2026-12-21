@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>My Past Orders</h2>
+
+{% if msg %}
+<div class="success-box">{{ msg }}</div>
+{% endif %}
+
+{% for order in orders %}
+<div class="info-box">
+    <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+        <div>
+            <strong>Order #{{ order.order_id }}</strong> &mdash; {{ order.order_date }}
+            <div style="font-size: 0.88em; color: #475569; margin-top: 3px;">
+                Shipping: {{ order.shipping_address }} | Payment: {{ order.payment_method|replace('_', ' ')|title }}
+            </div>
+        </div>
+        <div style="text-align: right;">
+            {% if order.promo_code %}
+            <span class="badge badge-green">Promo: {{ order.promo_code }} (-${{ "%.2f"|format(order.discount_amount) }})</span>
+            {% endif %}
+            <div style="font-size: 1.1em; font-weight: 700; margin-top: 4px;">
+                Paid: ${{ "%.2f"|format(order.total_amount) }}
+            </div>
+        </div>
+    </div>
+
+    <table style="margin-bottom: 0;">
+        <tr>
+            <th>Product</th>
+            <th>Quantity</th>
+            <th>Unit Price</th>
+            <th>Line Total</th>
+        </tr>
+        {% for item in items_by_order.get(order.order_id, []) %}
+        <tr>
+            <td>{{ item.product_name }}</td>
+            <td>{{ item.quantity }}</td>
+            <td>${{ "%.2f"|format(item.unit_price) }}</td>
+            <td>${{ "%.2f"|format(item.line_total) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% else %}
+<div class="info-box" style="text-align: center;">
+    <p>You have not placed any orders yet.</p>
+    <a href="/shop" class="btn">Start Shopping</a>
+</div>
+{% endfor %}
+{% endblock %}
