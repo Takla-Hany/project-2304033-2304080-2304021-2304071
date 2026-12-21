@@ -550,6 +550,7 @@ def checkout():
         error=error
     )
 
+
 # C5) View past orders
 @app.route('/orders')
 def orders():
@@ -598,7 +599,7 @@ def orders():
     return render_template('orders.html', orders=past_orders, items_by_order=items_by_order, msg=msg)
 
 
-# A1) List, add new products
+# A1) List, add new products, and add categories/suppliers
 @app.route('/admin/products')
 def admin_products():
     if session.get('user_role') != 'admin':
@@ -657,6 +658,45 @@ def add_product():
             )
         connection.commit()
         return redirect(url_for('admin_products', msg="Product added"))
+    finally:
+        connection.close()
+
+
+@app.route('/admin/add_category', methods=['POST'])
+def add_category():
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    name = request.form.get('name', '').strip()
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("INSERT INTO CATEGORY (name) VALUES (%s)", (name,))
+        connection.commit()
+        return redirect(url_for('admin_products', msg="Category added"))
+    finally:
+        connection.close()
+
+
+@app.route('/admin/add_supplier', methods=['POST'])
+def add_supplier():
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    name = request.form.get('name', '').strip()
+    email = request.form.get('email', '').strip()
+    phone = request.form.get('phone', '').strip()
+    country = request.form.get('country', '').strip()
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO SUPPLIER (name, email, phone, country) VALUES (%s, %s, %s, %s)",
+                (name, email, phone, country)
+            )
+        connection.commit()
+        return redirect(url_for('admin_products', msg="Supplier added"))
     finally:
         connection.close()
 

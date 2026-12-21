@@ -41,6 +41,21 @@
     </div>
 </form>
 
+<div style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 10px;">
+    <form method="POST" action="/admin/add_category" class="inline-form" style="flex: 1; margin-bottom: 10px;">
+        <input type="text" name="name" placeholder="New Category Name" required>
+        <button type="submit">Add Category</button>
+    </form>
+
+    <form method="POST" action="/admin/add_supplier" class="inline-form" style="flex: 2; margin-bottom: 10px;">
+        <input type="text" name="name" placeholder="Supplier Name" required>
+        <input type="email" name="email" placeholder="Supplier Email" required>
+        <input type="text" name="phone" placeholder="Phone" required style="width: 110px; flex-grow: 0;">
+        <input type="text" name="country" placeholder="Country" required style="width: 100px; flex-grow: 0;">
+        <button type="submit">Add Supplier</button>
+    </form>
+</div>
+
 <h3>All Products</h3>
 <table>
     <tr>
