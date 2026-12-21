@@ -599,6 +599,7 @@ def orders():
     return render_template('orders.html', orders=past_orders, items_by_order=items_by_order, msg=msg)
 
 
+
 # A1) List, add new products, and add categories/suppliers
 @app.route('/admin/products')
 def admin_products():
@@ -660,6 +661,71 @@ def add_product():
         return redirect(url_for('admin_products', msg="Product added"))
     finally:
         connection.close()
+
+
+# A1) Edit an existing product
+@app.route('/admin/edit_product/<int:id>', methods=['GET', 'POST'])
+def edit_product(id):
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    error = None
+    connection = get_db_connection()
+    try:
+        if request.method == 'POST':
+            name = request.form.get('name', '').strip()
+            description = request.form.get('description', '').strip()
+            price = request.form.get('price', '0')
+            stock_quantity = request.form.get('stock_quantity', '0')
+            low_stock_threshold = request.form.get('low_stock_threshold', '5')
+            category_id = request.form.get('category_id')
+            supplier_id = request.form.get('supplier_id')
+            filename = save_uploaded_image(request.files.get('image'))
+
+
+            with connection.cursor() as cursor:
+                if filename:
+                    cursor.execute(
+                        """
+                        UPDATE PRODUCT
+                        SET name=%s, description=%s, price=%s, stock_quantity=%s,
+                            low_stock_threshold=%s, category_id=%s, supplier_id=%s, image_filename=%s
+                        WHERE product_id=%s
+                        """,
+                        (name, description or None, price, stock_quantity,
+                            low_stock_threshold, category_id, supplier_id, filename, id)
+                    )
+                else:
+                    cursor.execute(
+                        """
+                        UPDATE PRODUCT
+                        SET name=%s, description=%s, price=%s, stock_quantity=%s,
+                            low_stock_threshold=%s, category_id=%s, supplier_id=%s
+                        WHERE product_id=%s
+                        """,
+                        (name, description or None, price, stock_quantity,
+                            low_stock_threshold, category_id, supplier_id, id)
+                    )
+            connection.commit()
+            return redirect(url_for('admin_products', msg="Product updated"))
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT * FROM PRODUCT WHERE product_id = %s", (id,))
+            product = cursor.fetchone()
+            cursor.execute("SELECT * FROM CATEGORY ORDER BY name ASC")
+            categories = cursor.fetchall()
+            cursor.execute("SELECT * FROM SUPPLIER ORDER BY name ASC")
+            suppliers = cursor.fetchall()
+    finally:
+        connection.close()
+
+    return render_template(
+        'edit_product.html',
+        product=product,
+        categories=categories,
+        suppliers=suppliers,
+        error=error
+    )
 
 
 @app.route('/admin/add_category', methods=['POST'])

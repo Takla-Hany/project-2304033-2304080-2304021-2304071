@@ -66,6 +66,7 @@
         <th>Supplier</th>
         <th>Price</th>
         <th>Stock / Min</th>
+        <th>Action</th>
     </tr>
     {% for p in products %}
     <tr>
@@ -82,6 +83,9 @@
         <td>{{ p.supplier_name }}</td>
         <td>${{ "%.2f"|format(p.price) }}</td>
         <td>{{ p.stock_quantity }} / {{ p.low_stock_threshold }}</td>
+        <td>
+            <a href="/admin/edit_product/{{ p.product_id }}" class="btn-edit">Edit</a>
+        </td>
     </tr>
     {% endfor %}
 </table>
