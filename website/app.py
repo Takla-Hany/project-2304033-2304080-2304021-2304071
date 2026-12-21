@@ -4,10 +4,27 @@ from datetime import date
 from flask import Flask, render_template, request, redirect, url_for, session
 import bcrypt
 import pymysql
+from werkzeug.utils import secure_filename
 from db import get_db_connection
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "fallback_dev_key")
+
+app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static', 'uploads')
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
+ALLOWED_EXTENSIONS = {'png', 'jpeg', 'jpg', 'webp'}
+
+
+def save_uploaded_image(image):
+    if image and image.filename and '.' in image.filename:
+        ext = image.filename.rsplit('.', 1)[1].lower()
+        if ext in ALLOWED_EXTENSIONS:
+            filename = secure_filename(image.filename)
+            image.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+            return filename
+    return None
+
 
 
 @app.context_processor
@@ -579,6 +596,69 @@ def orders():
         items_by_order.setdefault(row['order_id'], []).append(row)
 
     return render_template('orders.html', orders=past_orders, items_by_order=items_by_order, msg=msg)
+
+
+# A1) List, add new products
+@app.route('/admin/products')
+def admin_products():
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    msg = request.args.get('msg', '').strip()
+    err = request.args.get('err', '').strip()
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT * FROM product_details ORDER BY product_id ASC")
+            products = cursor.fetchall()
+            cursor.execute("SELECT * FROM CATEGORY ORDER BY category_id ASC")
+            categories = cursor.fetchall()
+            cursor.execute("SELECT * FROM SUPPLIER ORDER BY supplier_id ASC")
+            suppliers = cursor.fetchall()
+    finally:
+        connection.close()
+
+    return render_template(
+        'admin_products.html',
+        products=products,
+        categories=categories,
+        suppliers=suppliers,
+        msg=msg,
+        err=err
+    )
+
+
+# A1) Add a new product
+@app.route('/admin/add_product', methods=['POST'])
+def add_product():
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    name = request.form.get('name', '').strip()
+    description = request.form.get('description', '').strip()
+    price = request.form.get('price', '0')
+    stock_quantity = request.form.get('stock_quantity', '0')
+    low_stock_threshold = request.form.get('low_stock_threshold', '5')
+    category_id = request.form.get('category_id')
+    supplier_id = request.form.get('supplier_id')
+    filename = save_uploaded_image(request.files.get('image'))
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO PRODUCT
+                    (name, description, price, stock_quantity, low_stock_threshold, category_id, supplier_id, image_filename)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (name, description or None, price, stock_quantity, low_stock_threshold, category_id, supplier_id, filename)
+            )
+        connection.commit()
+        return redirect(url_for('admin_products', msg="Product added"))
+    finally:
+        connection.close()
 
 
 if __name__ == '__main__':

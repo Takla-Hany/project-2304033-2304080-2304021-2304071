@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>Admin &middot; Products Management (A1)</h2>
+
+{% if msg %}
+<div class="success-box">{{ msg }}</div>
+{% endif %}
+{% if err %}
+<div class="error-box">{{ err }}</div>
+{% endif %}
+
+<h3>Add New Product</h3>
+<form method="POST" action="/admin/add_product" enctype="multipart/form-data" class="info-box">
+    <div class="inline-form" style="margin-bottom: 10px;">
+        <input type="text" name="name" placeholder="Product Name" required style="flex-grow: 2;">
+        <input type="number" step="0.01" min="0" name="price" placeholder="Price ($)" required style="width: 120px; flex-grow: 0;">
+        <input type="number" min="0" name="stock_quantity" placeholder="Initial Stock" value="10" required style="width: 120px; flex-grow: 0;">
+        <input type="number" min="0" name="low_stock_threshold" placeholder="Low Threshold" value="5" required style="width: 130px; flex-grow: 0;">
+    </div>
+    <div class="inline-form" style="margin-bottom: 10px;">
+        <select name="category_id" required>
+            <option value="" disabled selected>Select Category</option>
+            {% for cat in categories %}
+            <option value="{{ cat.category_id }}">{{ cat.name }}</option>
+            {% endfor %}
+        </select>
+
+        <select name="supplier_id" required>
+            <option value="" disabled selected>Select Supplier</option>
+            {% for sup in suppliers %}
+            <option value="{{ sup.supplier_id }}">{{ sup.name }} ({{ sup.country }})</option>
+            {% endfor %}
+        </select>
+
+        <input type="file" name="image" accept="image/*" style="padding: 6px; border: 1px solid #94a3b8; border-radius: 4px; background: white;">
+    </div>
+    <div class="inline-form" style="margin-bottom: 0;">
+        <input type="text" name="description" placeholder="Short description (optional)" style="flex-grow: 3;">
+        <button type="submit">Add Product</button>
+    </div>
+</form>
+
+<h3>All Products</h3>
+<table>
+    <tr>
+        <th>Image</th>
+        <th>ID</th>
+        <th>Name</th>
+        <th>Category</th>
+        <th>Supplier</th>
+        <th>Price</th>
+        <th>Stock / Min</th>
+    </tr>
+    {% for p in products %}
+    <tr>
+        <td>
+            {% if p.image_filename %}
+            <img src="{{ url_for('static', filename='uploads/' ~ p.image_filename) }}" alt="{{ p.name }}" class="thumb">
+            {% else %}
+            <span style="color: #94a3b8; font-size: 0.85em;">None</span>
+            {% endif %}
+        </td>
+        <td>{{ p.product_id }}</td>
+        <td><strong>{{ p.name }}</strong></td>
+        <td>{{ p.category_name }}</td>
+        <td>{{ p.supplier_name }}</td>
+        <td>${{ "%.2f"|format(p.price) }}</td>
+        <td>{{ p.stock_quantity }} / {{ p.low_stock_threshold }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}
