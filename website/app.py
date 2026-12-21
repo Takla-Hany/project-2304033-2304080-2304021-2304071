@@ -864,5 +864,110 @@ def confirm_supplier_order(id):
         connection.close()
 
 
+# A4) Create and manage promo codes
+@app.route('/admin/promos')
+def admin_promos():
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    msg = request.args.get('msg', '').strip()
+    err = request.args.get('err', '').strip()
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT pc.promo_id,
+                       pc.code,
+                       pc.discount_percent,
+                       pc.max_uses,
+                       pc.expiry_date,
+                       pc.is_active,
+                       COUNT(o.order_id) AS used_count,
+                       CASE
+                           WHEN pc.is_active = 0 THEN 'Inactive'
+                           WHEN pc.expiry_date < CURDATE() THEN 'Expired'
+                           WHEN COUNT(o.order_id) >= pc.max_uses THEN 'Limit Reached'
+                           ELSE 'Active'
+                       END AS status_label
+                FROM PROMO_CODE pc
+                LEFT JOIN ORDERS o ON pc.promo_id = o.promo_id
+                GROUP BY pc.promo_id, pc.code, pc.discount_percent, pc.max_uses, pc.expiry_date, pc.is_active
+                ORDER BY pc.promo_id ASC
+                """
+            )
+            promos = cursor.fetchall()
+    finally:
+        connection.close()
+
+    return render_template('admin_promos.html', promos=promos, msg=msg, err=err)
+
+
+@app.route('/admin/add_promo', methods=['POST'])
+def add_promo():
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    code = request.form.get('code', '').strip().upper()
+    discount_percent = request.form.get('discount_percent')
+    max_uses = request.form.get('max_uses')
+    expiry_date = request.form.get('expiry_date')
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO PROMO_CODE (code, discount_percent, max_uses, expiry_date, is_active)
+                VALUES (%s, %s, %s, %s, 1)
+                """,
+                (code, discount_percent, max_uses, expiry_date)
+            )
+        connection.commit()
+        return redirect(url_for('admin_promos', msg=f"Promo code {code} created"))
+    finally:
+        connection.close()
+
+
+@app.route('/admin/toggle_promo/<int:id>', methods=['POST'])
+def toggle_promo(id):
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE PROMO_CODE SET is_active = 1 - is_active WHERE promo_id = %s",
+                (id,)
+            )
+        connection.commit()
+        return redirect(url_for('admin_promos', msg="Promo code status updated"))
+    finally:
+        connection.close()
+
+
+@app.route('/admin/update_promo/<int:id>', methods=['POST'])
+def update_promo(id):
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    max_uses = request.form.get('max_uses')
+    expiry_date = request.form.get('expiry_date')
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE PROMO_CODE SET max_uses = %s, expiry_date = %s WHERE promo_id = %s",
+                (max_uses, expiry_date, id)
+            )
+        connection.commit()
+        return redirect(url_for('admin_promos', msg="Promo code updated"))
+    finally:
+        connection.close()
+
+
 if __name__ == '__main__':
     app.run(debug=True)

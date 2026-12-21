@@ -26,6 +26,7 @@
                 {% elif session.get('user_role') == 'admin' %}
                 <a href="/admin/products">Products</a>
                 <a href="/admin/stock">Stock &amp; Orders</a>
+                <a href="/admin/promos">Promo Codes</a>
                 {% endif %}
                 <a href="/account">Account ({{ session.get('user_name') }})</a>
                 <a href="/logout" style="color: #991b1b;">Log out</a>
