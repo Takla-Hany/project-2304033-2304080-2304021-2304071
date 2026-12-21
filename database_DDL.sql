@@ -148,3 +148,66 @@ LEFT JOIN PROMO_CODE pc ON o.promo_id = pc.promo_id
 LEFT JOIN ORDER_ITEM oi ON o.order_id = oi.order_id
 GROUP BY o.order_id, o.user_id, u.name, u.email, o.promo_id, pc.code, pc.discount_percent,
          o.total_amount, o.payment_method, o.shipping_address, o.order_date;
+
+-- Triggers
+DELIMITER $$
+
+CREATE TRIGGER trg_order_validate_promo
+BEFORE INSERT ON ORDERS
+FOR EACH ROW
+BEGIN
+    DECLARE v_active TINYINT(1);
+    DECLARE v_expiry DATE;
+    DECLARE v_max_uses INT;
+    DECLARE v_used_count INT;
+    DECLARE v_order_day DATE;
+
+    IF NEW.promo_id IS NOT NULL THEN
+        SELECT is_active, expiry_date, max_uses
+        INTO v_active, v_expiry, v_max_uses
+        FROM PROMO_CODE
+        WHERE promo_id = NEW.promo_id;
+
+        SET v_order_day = DATE(COALESCE(NEW.order_date, CURRENT_TIMESTAMP));
+
+        IF v_active = 0 THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Promo code is inactive';
+        END IF;
+
+        IF v_order_day > v_expiry THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Promo code has expired';
+        END IF;
+
+        SELECT COUNT(*) INTO v_used_count
+        FROM ORDERS
+        WHERE promo_id = NEW.promo_id;
+
+        IF v_used_count >= v_max_uses THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Promo code maximum usage limit reached';
+        END IF;
+    END IF;
+END$$
+
+CREATE TRIGGER trg_order_item_deduct_stock
+BEFORE INSERT ON ORDER_ITEM
+FOR EACH ROW
+BEGIN
+    DECLARE v_stock INT;
+    SELECT stock_quantity INTO v_stock
+    FROM PRODUCT
+    WHERE product_id = NEW.product_id;
+
+    IF v_stock IS NULL OR v_stock < NEW.quantity THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Insufficient product stock for order item';
+    END IF;
+
+    UPDATE PRODUCT
+    SET stock_quantity = stock_quantity - NEW.quantity
+    WHERE product_id = NEW.product_id;
+END$$
+
+DELIMITER ;

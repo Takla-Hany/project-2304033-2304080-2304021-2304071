@@ -1,5 +1,6 @@
 import os
 from decimal import Decimal
+from datetime import date
 from flask import Flask, render_template, request, redirect, url_for, session
 import bcrypt
 import pymysql
@@ -7,6 +8,8 @@ from db import get_db_connection
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "fallback_dev_key")
+
+
 
 @app.context_processor
 def inject_cart_count():
@@ -122,6 +125,7 @@ def logout():
     session.clear()
     return redirect(url_for('login'))
 
+
 # C1) Update user information
 @app.route('/account', methods=['GET', 'POST'])
 def account():
@@ -184,6 +188,7 @@ def account():
 
     return render_template('account.html', user=user, error=error, success=success)
 
+
 # C2) Search and browse products
 @app.route('/shop', methods=['GET'])
 def shop():
@@ -240,6 +245,7 @@ def shop():
         msg=msg,
         err=err
     )
+
 
 # C3) View and manage shopping cart
 @app.route('/cart')
@@ -368,6 +374,165 @@ def clear_cart():
         connection.close()
     return redirect(url_for('cart', msg="Cart cleared"))
 
+
+# C4 & D3) Checkout with optional promo code
+@app.route('/checkout', methods=['GET', 'POST'])
+def checkout():
+    if 'user_id' not in session or session.get('user_role') != 'customer':
+        return redirect(url_for('login'))
+
+    error = None
+    promo_preview = None
+    entered_promo = request.args.get('promo_code', '').strip().upper()
+
+    if request.method == 'POST':
+        shipping_address = request.form.get('shipping_address', '').strip()
+        payment_method = request.form.get('payment_method', 'credit_card').strip()
+        entered_promo = request.form.get('promo_code', '').strip().upper()
+
+        if not shipping_address:
+            error = "Shipping address is required"
+        elif payment_method not in ('credit_card', 'debit_card', 'cash_on_delivery'):
+            error = "Invalid payment method"
+        else:
+            connection = get_db_connection()
+            try:
+                # Start transaction (D3)
+                connection.begin()
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        SELECT ci.product_id,
+                               ci.quantity,
+                               p.name,
+                               p.price,
+                               p.stock_quantity
+                        FROM CART_ITEM ci
+                        JOIN PRODUCT p ON ci.product_id = p.product_id
+                        WHERE ci.user_id = %s
+                        FOR UPDATE
+                        """,
+                        (session['user_id'],)
+                    )
+                    cart_items = cursor.fetchall()
+
+                    if not cart_items:
+                        raise ValueError("Your cart is empty")
+
+                    promo_id = None
+                    discount_percent = Decimal('0.00')
+                    if entered_promo:
+                        cursor.execute(
+                            "SELECT * FROM PROMO_CODE WHERE code = %s FOR UPDATE",
+                            (entered_promo,)
+                        )
+                        promo = cursor.fetchone()
+                        if not promo:
+                            raise ValueError("Invalid promo code")
+                        promo_id = promo['promo_id']
+                        discount_percent = promo['discount_percent']
+
+                    subtotal = sum((item['price'] * item['quantity'] for item in cart_items), Decimal('0.00'))
+                    discount_amount = (subtotal * discount_percent / Decimal('100.00')).quantize(Decimal('0.01'))
+                    total_amount = (subtotal - discount_amount).quantize(Decimal('0.01'))
+
+                    # Insert order header (trg_order_validate_promo)
+                    cursor.execute(
+                        """
+                        INSERT INTO ORDERS (user_id, promo_id, shipping_address, payment_method, total_amount)
+                        VALUES (%s, %s, %s, %s, %s)
+                        """,
+                        (session['user_id'], promo_id, shipping_address, payment_method, total_amount)
+                    )
+                    order_id = cursor.lastrowid
+
+                    # Insert each item (trg_order_item_deduct_stock)
+                    for item in cart_items:
+                        cursor.execute(
+                            """
+                            INSERT INTO ORDER_ITEM (order_id, product_id, quantity, unit_price)
+                            VALUES (%s, %s, %s, %s)
+                            """,
+                            (order_id, item['product_id'], item['quantity'], item['price'])
+                        )
+
+                    # Empty customer cart
+                    cursor.execute("DELETE FROM CART_ITEM WHERE user_id = %s", (session['user_id'],))
+
+                connection.commit()
+                return redirect(url_for('shop', msg=f"Order #{order_id} placed successfully"))
+            except ValueError as val_err:
+                connection.rollback()
+                error = str(val_err)
+            finally:
+                connection.close()
+
+    # Load cart display and optional promo preview
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT ci.product_id,
+                       ci.quantity,
+                       p.name,
+                       p.price,
+                       ROUND(ci.quantity * p.price, 2) AS line_total
+                FROM CART_ITEM ci
+                JOIN PRODUCT p ON ci.product_id = p.product_id
+                WHERE ci.user_id = %s
+                """,
+                (session['user_id'],)
+            )
+            items = cursor.fetchall()
+
+            cursor.execute("SELECT address FROM USERS WHERE user_id = %s", (session['user_id'],))
+            user_row = cursor.fetchone()
+            default_address = (user_row['address'] or '') if user_row else ''
+
+            subtotal = sum((item['line_total'] for item in items), Decimal('0.00'))
+            discount_amount = Decimal('0.00')
+
+            if entered_promo and request.method == 'GET':
+                cursor.execute(
+                    """
+                    SELECT pc.*,
+                           (SELECT COUNT(*) FROM ORDERS o WHERE o.promo_id = pc.promo_id) AS used_count
+                    FROM PROMO_CODE pc
+                    WHERE pc.code = %s
+                    """,
+                    (entered_promo,)
+                )
+                promo = cursor.fetchone()
+                if not promo:
+                    error = "Invalid promo code"
+                elif promo['is_active'] == 0:
+                    error = "Promo code is inactive"
+                elif promo['expiry_date'] < date.today():
+                    error = "Promo code has expired"
+                elif promo['used_count'] >= promo['max_uses']:
+                    error = "Promo code maximum usage limit reached"
+                else:
+                    promo_preview = promo
+                    discount_amount = (subtotal * promo['discount_percent'] / Decimal('100.00')).quantize(Decimal('0.01'))
+    finally:
+        connection.close()
+
+    if not items:
+        return redirect(url_for('cart'))
+
+    final_total = (subtotal - discount_amount).quantize(Decimal('0.01'))
+    return render_template(
+        'checkout.html',
+        items=items,
+        subtotal=subtotal,
+        discount_amount=discount_amount,
+        final_total=final_total,
+        default_address=default_address,
+        entered_promo=entered_promo,
+        promo_preview=promo_preview,
+        error=error
+    )
 
 if __name__ == '__main__':
     app.run(debug=True)
