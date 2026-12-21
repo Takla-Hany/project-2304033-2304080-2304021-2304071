@@ -680,7 +680,7 @@ def edit_product(id):
             supplier_id = request.form.get('supplier_id')
             filename = save_uploaded_image(request.files.get('image'))
 
-            
+
             with connection.cursor() as cursor:
                 if filename:
                     cursor.execute(
@@ -704,8 +704,8 @@ def edit_product(id):
                         (name, description or None, price, stock_quantity,
                             low_stock_threshold, category_id, supplier_id, id)
                     )
-                connection.commit()
-                return redirect(url_for('admin_products', msg="Product updated"))
+            connection.commit()
+            return redirect(url_for('admin_products', msg="Product updated"))
 
         with connection.cursor() as cursor:
             cursor.execute("SELECT * FROM PRODUCT WHERE product_id = %s", (id,))
@@ -836,6 +836,30 @@ def reorder_product():
             )
         connection.commit()
         return redirect(url_for('admin_stock', msg="Supplier reorder created"))
+    finally:
+        connection.close()
+
+
+# A3 & D3) Confirm supplier order arrival inside a transaction (trg_supplier_order_confirm_stock)
+@app.route('/admin/confirm_supplier_order/<int:id>', methods=['POST'])
+def confirm_supplier_order(id):
+    if session.get('user_role') != 'admin':
+        return redirect(url_for('shop'))
+
+    connection = get_db_connection()
+    try:
+        connection.begin()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT supplier_order_id FROM SUPPLIER_ORDER WHERE supplier_order_id = %s FOR UPDATE",
+                (id,)
+            )
+            cursor.execute(
+                "UPDATE SUPPLIER_ORDER SET status = 'received' WHERE supplier_order_id = %s",
+                (id,)
+            )
+        connection.commit()
+        return redirect(url_for('admin_stock', msg=f"Supplier order #{id} confirmed and stock updated"))
     finally:
         connection.close()
 

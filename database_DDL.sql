@@ -210,4 +210,21 @@ BEGIN
     WHERE product_id = NEW.product_id;
 END$$
 
+CREATE TRIGGER trg_supplier_order_confirm_stock
+BEFORE UPDATE ON SUPPLIER_ORDER
+FOR EACH ROW
+BEGIN
+    IF OLD.status <> 'pending' AND NEW.status <> OLD.status THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Processed supplier order status cannot be changed';
+    END IF;
+
+    IF OLD.status = 'pending' AND NEW.status = 'received' THEN
+        SET NEW.received_date = COALESCE(NEW.received_date, CURDATE());
+        UPDATE PRODUCT
+        SET stock_quantity = stock_quantity + NEW.quantity
+        WHERE product_id = NEW.product_id;
+    END IF;
+END$$
+
 DELIMITER ;

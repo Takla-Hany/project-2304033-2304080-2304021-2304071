@@ -79,7 +79,9 @@
         </td>
         <td>
             {% if so.status == 'pending' %}
-            <span style="color: #b45309; font-size: 0.85em;">Awaiting Arrival</span>
+            <form method="POST" action="/admin/confirm_supplier_order/{{ so.supplier_order_id }}" style="margin: 0;">
+                <button type="submit" class="btn-confirm">Confirm Arrival</button>
+            </form>
             {% else %}
             <span style="color: #64748b; font-size: 0.85em;">Stock Updated</span>
             {% endif %}
