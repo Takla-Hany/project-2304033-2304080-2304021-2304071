@@ -307,5 +307,67 @@ def add_to_cart():
     finally:
         connection.close()
 
+
+# C3) Update quantity
+@app.route('/cart/update/<int:product_id>', methods=['POST'])
+def update_cart(product_id):
+    if 'user_id' not in session or session.get('user_role') != 'customer':
+        return redirect(url_for('login'))
+
+    quantity = int(request.form.get('quantity', 1))
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            if quantity <= 0:
+                cursor.execute(
+                    "DELETE FROM CART_ITEM WHERE user_id = %s AND product_id = %s",
+                    (session['user_id'], product_id)
+                )
+            else:
+                cursor.execute(
+                    "UPDATE CART_ITEM SET quantity = %s WHERE user_id = %s AND product_id = %s",
+                    (quantity, session['user_id'], product_id)
+                )
+        connection.commit()
+        return redirect(url_for('cart', msg="Cart updated"))
+    finally:
+        connection.close()
+
+
+# C3) Remove item
+@app.route('/cart/remove/<int:product_id>', methods=['POST'])
+def remove_from_cart(product_id):
+    if 'user_id' not in session or session.get('user_role') != 'customer':
+        return redirect(url_for('login'))
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM CART_ITEM WHERE user_id = %s AND product_id = %s",
+                (session['user_id'], product_id)
+            )
+        connection.commit()
+    finally:
+        connection.close()
+    return redirect(url_for('cart', msg="Item removed from cart"))
+
+
+# C3) Clear cart
+@app.route('/cart/clear', methods=['POST'])
+def clear_cart():
+    if 'user_id' not in session or session.get('user_role') != 'customer':
+        return redirect(url_for('login'))
+
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("DELETE FROM CART_ITEM WHERE user_id = %s", (session['user_id'],))
+        connection.commit()
+    finally:
+        connection.close()
+    return redirect(url_for('cart', msg="Cart cleared"))
+
+
 if __name__ == '__main__':
     app.run(debug=True)

@@ -1,7 +1,14 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2>Shopping Cart</h2>
+<h2>
+    <span>Shopping Cart</span>
+    {% if items %}
+    <form method="POST" action="/cart/clear" style="margin: 0;" onsubmit="return confirm('Clear entire cart?');">
+        <button type="submit" class="btn-delete">Clear Cart</button>
+    </form>
+    {% endif %}
+</h2>
 
 {% if msg %}
 <div class="success-box">{{ msg }}</div>
@@ -19,6 +26,7 @@
         <th>Available</th>
         <th>Quantity</th>
         <th>Subtotal</th>
+        <th>Remove</th>
     </tr>
     {% for item in items %}
     <tr>
@@ -30,8 +38,18 @@
         <td><strong>{{ item.name }}</strong></td>
         <td>${{ "%.2f"|format(item.price) }}</td>
         <td>{{ item.stock_quantity }}</td>
-        <td>{{ item.quantity }}</td>
+        <td>
+            <form method="POST" action="/cart/update/{{ item.product_id }}" style="display: flex; gap: 6px; margin: 0;">
+                <input type="number" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.stock_quantity }}" style="width: 68px; padding: 6px;">
+                <button type="submit" style="padding: 6px 10px;">Update</button>
+            </form>
+        </td>
         <td><strong>${{ "%.2f"|format(item.line_total) }}</strong></td>
+        <td>
+            <form method="POST" action="/cart/remove/{{ item.product_id }}" style="margin: 0;">
+                <button type="submit" class="btn-delete">Remove</button>
+            </form>
+        </td>
     </tr>
     {% endfor %}
 </table>
